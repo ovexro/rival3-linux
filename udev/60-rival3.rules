@@ -1,0 +1,3 @@
+# Let the logged-in desktop user talk to the Rival 3 Gen 2 command interface
+# only (interface 3), not its mouse or keyboard interfaces.
+SUBSYSTEM=="hidraw", ATTRS{modalias}=="usb:v1038p1870d*in03", TAG+="uaccess"

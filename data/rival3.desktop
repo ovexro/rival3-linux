@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Rival 3
+Comment=SteelSeries Rival 3 Gen 2 lighting control
+Exec=rival3-gui
+Icon=rival3
+Categories=Settings;HardwareSettings;
