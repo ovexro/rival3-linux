@@ -10,7 +10,9 @@ FLASHES = ("keep",) + protocol.FLASHES  # keep: send nothing about it
 # "default" and "keep" mean a first run changes nothing on its own.
 DEFAULTS = {"mode": "default", "front": "#ff6a00", "middle": "#ff6a00",
             "rear": "#ff6a00", "brightness": 100,
-            "flash": "keep", "flash_color": "#ffffff"}
+            "flash": "keep", "flash_color": "#ffffff",
+            # shown in the window; sent only when the user applies them
+            "cpi": [800, 1600, 3200], "cpi_active": 1, "polling": 1000}
 
 
 def path():
@@ -21,6 +23,16 @@ def path():
 def _valid(key, value):
     if key == "mode":
         return value in MODES
+    if key == "cpi":
+        try:
+            protocol.cpi(value)
+        except (ValueError, TypeError):
+            return False
+        return True
+    if key == "cpi_active":
+        return type(value) is int and 1 <= value <= protocol.MAX_CPI_LEVELS
+    if key == "polling":
+        return type(value) is int and value in protocol.POLLING
     if key == "flash":
         return value in FLASHES
     if key == "brightness":
@@ -43,6 +55,7 @@ def load():
     if isinstance(saved, dict):
         result.update((k, saved[k]) for k in DEFAULTS
                       if k in saved and _valid(k, saved[k]))
+    result["cpi_active"] = min(result["cpi_active"], len(result["cpi"]))
     return result
 
 

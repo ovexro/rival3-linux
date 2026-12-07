@@ -6,7 +6,7 @@ gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from . import control, protocol, settings, tray, watch  # noqa: E402
+from . import control, device, protocol, settings, tray, watch  # noqa: E402
 
 CSS = b"""
 .r3 { background: #121316; color: #e8e8ea; }
@@ -24,6 +24,12 @@ CSS = b"""
 .r3 button:checked label, .r3 button.apply label { color: #ffffff; }
 .r3 button.apply { padding: 11px; border-radius: 10px; }
 .r3 button.apply:hover { background: #f5761f; }
+.r3 spinbutton, .r3 spinbutton entry {
+    background: #24262c; background-image: none; color: #e8e8ea; border: none;
+    box-shadow: none;
+}
+.r3 spinbutton { border-radius: 8px; }
+.r3 spinbutton:disabled { opacity: 0.35; }
 .r3 scale trough { background: #2e3138; border: none; min-height: 4px; }
 .r3 scale highlight { background: #e8620c; border: none; }
 .r3 scale slider {
@@ -98,6 +104,72 @@ def to_hex(rgba):
         round(v * 255) for v in (rgba.red, rgba.green, rgba.blue))
 
 
+def sensitivity():
+    """The CPI and polling page; has show_values(values)."""
+    saved = settings.load()
+    try:
+        rate_now = device.read_polling()
+    except device.DeviceError:
+        rate_now = saved["polling"]
+
+    spins, grid = [], Gtk.Grid(row_spacing=6, column_spacing=8)
+    for n in range(protocol.MAX_CPI_LEVELS):
+        spin = Gtk.SpinButton.new_with_range(
+            protocol.CPI_MIN, protocol.CPI_MAX, protocol.CPI_STEP)
+        spin.set_numeric(True)
+        spin.set_hexpand(True)
+        spins.append(spin)
+        grid.attach(label("Level %d" % (n + 1), "dim"), 0, n, 1, 1)
+        grid.attach(spin, 1, n, 1, 1)
+
+    def count_changed(value):
+        for n, spin in enumerate(spins):
+            spin.set_sensitive(n < value)
+        for n, button in active.buttons.items():
+            button.set_sensitive(n <= value)
+        if active.value > value:
+            active.select(value)
+
+    numbers = [(n, str(n)) for n in range(1, protocol.MAX_CPI_LEVELS + 1)]
+    active = Choice(numbers, saved["cpi_active"])
+    count = Choice(numbers, len(saved["cpi"]), on_change=count_changed)
+    rate = Choice([(r, str(r)) for r in sorted(protocol.POLLING)], rate_now)
+    status = label("Nothing is sent until you press the button. The mouse "
+                   "cannot report its CPI levels.", "dim", xalign=0.5,
+                   wrap=True, max_width_chars=40)
+
+    def show_values(values):
+        levels = values["cpi"]
+        for n, spin in enumerate(spins):
+            spin.set_value(levels[n] if n < len(levels) else levels[-1])
+        count.select(len(levels))
+        count_changed(len(levels))
+        active.select(values["cpi_active"])
+
+    def apply(_button):
+        levels = []
+        for spin in spins[:count.value]:
+            spin.update()
+            step = protocol.CPI_STEP
+            levels.append(int(round(spin.get_value() / step) * step))
+        _sent, message = control.performance(levels, active.value, rate.value)
+        status.set_text(message)
+
+    button = styled(Gtk.Button(label="Save to mouse"), "apply")
+    button.connect("clicked", apply)
+
+    page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+    for widget in (
+            card(label("CPI LEVELS", "section"), count.widget, grid,
+                 label("Active level", "dim"), active.widget),
+            card(label("POLLING RATE (HZ)", "section"), rate.widget),
+            button, status):
+        page.pack_start(widget, False, False, 0)
+    show_values(saved)
+    page.show_values = show_values
+    return page
+
+
 def content(on_applied=None):
     """Build the window body.
 
@@ -168,17 +240,29 @@ def content(on_applied=None):
     button = styled(Gtk.Button(label="Apply"), "apply")
     button.connect("clicked", apply)
 
+    lighting = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
     for widget in (
-            label("RIVAL 3", "title", xalign=0.5),
-            label("Unofficial Linux control", "dim", xalign=0.5),
             card(label("LIGHTING", "section"), mode.widget),
             card(label("ZONES", "section"), zones, same,
                  label("Brightness", "dim"), brightness),
             card(label("CLICK FLASH", "section"), flash.widget, flash_color),
             button, status):
+        lighting.pack_start(widget, False, False, 0)
+
+    pointer = sensitivity()
+    stack = Gtk.Stack(vhomogeneous=True)
+    stack.add_titled(lighting, "lighting", "Lighting")
+    stack.add_titled(pointer, "sensitivity", "Sensitivity")
+    switcher = Gtk.StackSwitcher(stack=stack, halign=Gtk.Align.CENTER)
+    for widget in (
+            label("RIVAL 3", "title", xalign=0.5),
+            label("Unofficial Linux control", "dim", xalign=0.5),
+            switcher, stack):
         inner.pack_start(widget, False, False, 0)
+    root.stack = stack
 
     def show_values(values):
+        pointer.show_values(values)
         mode.select(values["mode"])
         brightness.set_value(values["brightness"])
         flash.select(values["flash"])

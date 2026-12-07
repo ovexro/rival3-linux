@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from rival3 import cli, device, protocol, settings
+from rival3 import cli, control, device, protocol, settings
 
 
 def packet(text):
@@ -54,6 +54,31 @@ class ClickFlash(unittest.TestCase):
                          {"flash": "color", "flash_color": "#00ff00"})
         self.assertEqual(cli.changes(cli.parse(["flash", "off"])),
                          {"flash": "off"})
+
+
+class Sensitivity(unittest.TestCase):
+    def test_packets_confirmed_on_hardware(self):
+        self.assertEqual(protocol.cpi([400]), packet("00 34 01 00 08 08"))
+        self.assertEqual(protocol.cpi([800, 3200]),
+                         packet("00 34 02 00 12 12 49 49"))
+        self.assertEqual(protocol.polling(125), packet("00 2b 04"))
+        self.assertEqual(protocol.polling(1000), packet("00 2b 01"))
+        self.assertEqual(protocol.cpi([200, 8500], 2),
+                         packet("00 34 02 01 04 04 c5 c5"))
+
+    def test_bad_values_send_nothing(self):
+        with mock.patch.object(device, "send") as send:
+            for args in (([150],), ([8600],), ([850],), ([],), ([400] * 6,),
+                         ([400], 2)):
+                self.assertFalse(control.performance(*args)[0])
+            send.assert_not_called()
+
+    def test_lighting_never_touches_sensitivity(self):
+        for mode in settings.MODES:
+            for persist in (True, False):
+                values = dict(settings.DEFAULTS, mode=mode, flash="off")
+                commands = {p[1] for p in device.packets(values, persist)}
+                self.assertFalse(commands & {0x2B, 0x34})
 
 
 class Files(unittest.TestCase):

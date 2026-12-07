@@ -2,12 +2,12 @@
 
 [![tests](https://github.com/ovexro/rival3-linux/actions/workflows/tests.yml/badge.svg)](https://github.com/ovexro/rival3-linux/actions/workflows/tests.yml)
 
-Unofficial Linux tool to control the lighting of the **SteelSeries Rival 3
-Gen 2** wired mouse (USB `1038:1870`). Not affiliated with SteelSeries.
+Unofficial Linux tool to control the lighting, CPI and polling rate
+of the **SteelSeries Rival 3 Gen 2** wired mouse (USB `1038:1870`). Not affiliated with SteelSeries.
 The wireless and first-generation Rival 3 are different devices and are not
 supported.
 
-![Rival 3 window](docs/screenshot.png)
+![Lighting](docs/screenshot.png) ![Sensitivity](docs/sensitivity.png)
 
 ## Install
 
@@ -35,6 +35,13 @@ Open **Rival 3** from the application menu, or from a terminal:
     rival3 color ff0000 00ff00 0000ff --brightness 60
     rival3 default
     rival3 flash off          # or: random, keep, a colour such as 00ff00
+
+    rival3 cpi 800 1600 3200 --active 2
+    rival3 polling            # show it
+    rival3 polling 500        # 125, 250, 500 or 1000
+
+CPI levels (1 to 5, 200 to 8500 in steps of 100) are kept by the mouse and are
+sent only when you ask. The mouse cannot report them, so note what you want.
 
 The three zones are front (near the fingers), middle and rear (under the palm).
 **Click flash** is the short light on every click; `Unchanged` leaves it alone.
@@ -74,7 +81,9 @@ Tested on one unit with firmware 1.1.5, on Linux Mint.
 | Tray menu | Confirmed |
 | Click flash: off, colour, random | Confirmed |
 | Start at login, colours after suspend | Not confirmed yet |
-| CPI, polling rate, button mapping | Not implemented |
+| Polling rate | Confirmed by measuring 1000 and 125 Hz |
+| CPI levels | Confirmed; kept by the mouse after replugging |
+| Button mapping | Not implemented |
 
 ## Protocol
 
@@ -86,6 +95,9 @@ Tested on one unit with firmware 1.1.5, on Linux Mint.
 | `22 07` | give the zones back to the mouse |
 | `26 on random R G B` | click flash |
 | `27 00` / `27 01` | built-in lighting off / on |
+| `2B level` | polling: 1 = 1000, 2 = 500, 3 = 250, 4 = 125 Hz |
+| `AB` | read the polling level |
+| `34 count active` + count x (X Y) | CPI levels |
 | `11` | save to the mouse's memory |
 
 Worked out by static analysis of the vendor's Windows software, for

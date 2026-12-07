@@ -47,20 +47,43 @@ def _exchange(fd, packet):
         raise DeviceError("unexpected answer: %s" % reply[:4].hex(" "))
 
 
-def send(packets):
+def _open():
     found = find_node()
     if not found:
         raise DeviceError("SteelSeries Rival 3 Gen 2 (1038:1870) not found")
     try:
-        fd = os.open(found[0], os.O_RDWR | os.O_NONBLOCK)
+        return os.open(found[0], os.O_RDWR | os.O_NONBLOCK)
     except PermissionError:
         raise DeviceError("no permission for %s (install the udev rule)"
                           % found[0])
     except OSError as e:
         raise DeviceError("cannot open the mouse: %s" % e)
+
+
+def send(packets):
+    fd = _open()
     try:
         for packet in packets:
             _exchange(fd, packet)
+    except OSError as e:
+        raise DeviceError("USB error: %s" % e)
+    finally:
+        os.close(fd)
+
+
+def read_polling():
+    """The mouse's current polling rate in Hz."""
+    fd = _open()
+    try:
+        while select.select([fd], [], [], 0)[0]:
+            os.read(fd, 64)
+        os.write(fd, protocol.read_polling())
+        if select.select([fd], [], [], 1.0)[0]:
+            reply = os.read(fd, 64)
+            for rate, level in protocol.POLLING.items():
+                if reply[:2] == bytes((0xAB, level)):
+                    return rate
+        raise DeviceError("could not read the polling rate")
     except OSError as e:
         raise DeviceError("USB error: %s" % e)
     finally:

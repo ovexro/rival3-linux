@@ -28,6 +28,12 @@ def parse(argv):
                    metavar="0..100")
     f = sub.add_parser("flash", help="light on every click")
     f.add_argument("flash", type=flash, metavar="off|random|keep|RRGGBB")
+    d = sub.add_parser("cpi", help="1 to 5 CPI levels (saved in the mouse)")
+    d.add_argument("levels", nargs="+", type=int, metavar="CPI")
+    d.add_argument("--active", type=int, default=1, metavar="1..5")
+    r = sub.add_parser("polling", help="show or set the polling rate")
+    r.add_argument("rate", nargs="?", type=int,
+                   choices=sorted(protocol.POLLING))
     sub.add_parser("apply", help="send the saved settings again")
     args = p.parse_args(argv)
     if args.command == "color" and len(args.colors) not in (1, 3):
@@ -56,6 +62,21 @@ def main(argv=None):
             device.apply(settings.load(), persist=False)
         except device.DeviceError as e:
             sys.exit("rival3: %s" % e)
+        return
+    if args.command == "polling" and args.rate is None:
+        try:
+            print("%d Hz" % device.read_polling())
+        except device.DeviceError as e:
+            sys.exit("rival3: %s" % e)
+        return
+    if args.command in ("cpi", "polling"):
+        if args.command == "cpi":
+            sent, message = control.performance(args.levels, args.active)
+        else:
+            sent, message = control.performance(polling=args.rate)
+        if not sent:
+            sys.exit("rival3: %s" % message)
+        print(message + ".")
         return
     sent, message, _values = control.change(**changes(args))
     if not sent:
