@@ -72,7 +72,8 @@ Tested on one unit with firmware 1.1.5, on Linux Mint.
 | Off after replugging | Kept by the mouse |
 | Colours after replugging | Sent again by the tool, confirmed |
 | Tray menu | Confirmed |
-| Click flash | **Not confirmed on hardware yet** |
+| Click flash off | Confirmed |
+| Click flash colour and random | Not confirmed yet |
 | Start at login, colours after suspend | Not confirmed yet |
 | CPI, polling rate, button mapping | Not implemented |
 
