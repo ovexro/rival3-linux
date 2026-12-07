@@ -82,7 +82,7 @@ Tested on one unit with firmware 1.1.5, on Linux Mint.
 | Click flash: off, colour, random | Confirmed |
 | Start at login, colours after suspend | Not confirmed yet |
 | Polling rate | Confirmed by measuring 1000 and 125 Hz |
-| CPI levels | Confirmed; kept by the mouse after replugging |
+| CPI levels and the CPI button | Confirmed; levels are kept after replugging |
 | Button mapping | Not implemented |
 
 ## Protocol
